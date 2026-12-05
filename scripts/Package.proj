@@ -4,12 +4,19 @@
     <Root>$(MSBuildThisFileDirectory)../</Root>
     <Artifacts>$(Root)artifacts/</Artifacts>
     <BuildOutput>$(Root)src/AcadDevices.DbEditor/bin/x64/Release/</BuildOutput>
+    <DesktopOutput>$(Root)src/AcadDevices.DbEditor.Desktop/bin/x64/Release/</DesktopOutput>
     <Stage>$(Artifacts)manual-install/</Stage>
     <Bundle>$(Stage)ANCAD_SQLite.bundle/</Bundle>
     <Archive>$(Artifacts)ANCAD_SQLite-manual-install-v$(Version).zip</Archive>
   </PropertyGroup>
   <ItemGroup>
     <Binary Include="AcadDevices.DbEditor.dll;AcadDevices.Core.dll;System.Data.SQLite.dll;x64/SQLite.Interop.dll" />
+    <Binary Include="AncadXlsx.Core.dll;ClosedXML.dll;ClosedXML.Parser.dll;DocumentFormat.OpenXml.dll;DocumentFormat.OpenXml.Framework.dll" />
+    <Binary Include="ExcelNumberFormat.dll;Microsoft.Bcl.HashCode.dll;RBush.dll;SixLabors.Fonts.dll" />
+    <Binary Include="System.Buffers.dll;System.Memory.dll;System.Numerics.Vectors.dll;System.Runtime.CompilerServices.Unsafe.dll" />
+    <EditorConfig Include="AcadDevices.Spreadsheet.config" />
+    <Desktop Include="AcadDevices.DbEditor.Desktop.exe;AcadDevices.DbEditor.Desktop.exe.config" />
+    <Preset Include="$(Root)examples/presets/*.sql" />
   </ItemGroup>
   <Target Name="Package">
     <Error Condition="!Exists('$(BuildOutput)%(Binary.Identity)')"
@@ -17,6 +24,11 @@
     <RemoveDir Directories="$(Stage)" />
     <Copy SourceFiles="@(Binary->'$(BuildOutput)%(Identity)')"
           DestinationFiles="@(Binary->'$(Bundle)Contents/Win64/%(Identity)')" />
+    <Copy SourceFiles="@(EditorConfig->'$(BuildOutput)%(Identity)')"
+          DestinationFiles="@(EditorConfig->'$(Bundle)Contents/Win64/%(Identity)')" />
+    <Copy SourceFiles="@(Desktop->'$(DesktopOutput)%(Identity)')"
+          DestinationFiles="@(Desktop->'$(Bundle)Contents/Win64/%(Identity)')" />
+    <Copy SourceFiles="@(Preset)" DestinationFolder="$(Bundle)Contents/Win64/presets" />
     <Copy SourceFiles="$(Root)packaging/PackageContents.xml" DestinationFolder="$(Bundle)" />
     <XmlPoke XmlInputPath="$(Bundle)PackageContents.xml" Query="/ApplicationPackage/@AppVersion" Value="$(Version)" />
     <Copy SourceFiles="$(Root)packaging/INSTALL.md" DestinationFolder="$(Stage)" />

@@ -11,7 +11,7 @@ using AcadDevices.DbEditor;
 
 namespace AcadDevices.Tests
 {
-    internal static class Program
+    internal static partial class Program
     {
         [STAThread]
         private static int Main(string[] args)
@@ -27,9 +27,17 @@ namespace AcadDevices.Tests
                 Test("Literal column filters and CRUD", () => CheckCrud(database));
                 Test("Existing tables and generated columns", () => CheckExistingTables(database));
                 Test("Transaction rollback and stale edits", () => CheckRollback(database));
+                Test("Model schema, typed snapshot, cascade, and safe Sync", () => CheckModel(temp));
+                Test("Atomic SQLite view preset packages", () => CheckPresets(temp));
+                Test("Example model, presets and XLSX formula caches", () => CheckExport(temp));
+                Test("XLSX preview, confirmed writes and rollback", () => CheckImport(temp));
+                Test("Packaged XLSX libraries in a .NET host without redirects", () => CheckHostBindings(temp));
                 Test("WinForms browser, row editing, SQL, filtering and theme", () => CheckEditor(temp));
                 if (args.Length == 1)
+                {
                     CaptureScreenshots(args[0]);
+                    CaptureModelScreenshots(args[0], temp);
+                }
                 return 0;
             }
             catch (Exception error)
@@ -185,10 +193,14 @@ namespace AcadDevices.Tests
                 var fileButtons = Controls<Button>(editor).Where(button => button.Image != null).ToArray();
                 var status = Controls<Label>(editor).Single(label => label.AccessibleName == "Состояние");
                 var execute = Button(editor, "Выполнить");
-                var theme = Controls<CheckBox>(editor).Single();
+                var theme = Controls<CheckBox>(editor).Single(check => check.Text == "Тёмная тема");
+                var metadata = Controls<CheckBox>(editor).Single(check => check.Text == "Показывать служебные таблицы");
+                var import = Button(editor, "Импорт из Excel…");
                 var darkBackground = editor.BackColor;
                 Check(tree.Nodes.Count == 2 && tree.Nodes.Cast<TreeNode>().All(root => root.Nodes.Count == 0) &&
-                    grid.Columns.Count == 0 && sql.Enabled && !execute.Enabled && fileButtons.Length == 2 &&
+                    grid.Columns.Count == 0 && sql.Enabled && !execute.Enabled && !import.Enabled &&
+                    Button(editor, "Применить SQL-пресет…").Enabled && Button(editor, "Экспорт в Excel по шаблону…").Enabled &&
+                    fileButtons.Length == 2 &&
                     fileButtons.All(button => button.Text.Length == 0 && button.AccessibleName.Length > 0) &&
                     Controls<Label>(editor).Any(label => label.Text == database.FilePath),
                     "New files show the empty navigation tree and enable SQL. File buttons are accessible icons.");
@@ -198,11 +210,19 @@ namespace AcadDevices.Tests
                 theme.Checked = true;
                 Check(editor.BackColor == darkBackground, "The dark theme is restored.");
 
-                sql.Text = "CREATE TABLE UiTable (Id INTEGER PRIMARY KEY, Название TEXT, Количество INTEGER DEFAULT 4); " +
+                sql.Text = "CREATE TABLE _Meta_Info (Key TEXT PRIMARY KEY, Value TEXT); " +
+                    "CREATE TABLE UiTable (Id INTEGER PRIMARY KEY, Название TEXT, Количество INTEGER DEFAULT 4); " +
                     "CREATE VIEW \"В наличии\" AS SELECT Название, Количество FROM UiTable";
                 execute.PerformClick();
                 Check(tree.Nodes[0].Nodes[0].Text == "UiTable" && tree.Nodes[1].Nodes[0].Text == "В наличии" &&
-                    grid.Columns.Count == 3 && grid.Columns[0].ReadOnly && !grid.ReadOnly, "SQL DDL refreshes the object tree and editable grid.");
+                    tree.Nodes.Count == 2 && grid.Columns.Count == 3 && grid.Columns[0].ReadOnly && !grid.ReadOnly &&
+                    import.Enabled, "SQL DDL refreshes the object tree and editable grid.");
+                metadata.Checked = true;
+                Check(tree.Nodes[2].Nodes[0].Text == "_Meta_Info", "Metadata can be revealed in its own group.");
+                tree.SelectedNode = tree.Nodes[2].Nodes[0];
+                Check(!grid.ReadOnly && import.Enabled, "Metadata remains editable after revealing its group.");
+                metadata.Checked = false;
+                Check(tree.Nodes.Count == 2 && !grid.ReadOnly && import.Enabled, "Hiding selected metadata returns to a table.");
 
                 Button(editor, "Добавить строку").PerformClick();
                 Check(grid.IsCurrentCellInEditMode, "The added row starts editing.");
@@ -252,7 +272,7 @@ namespace AcadDevices.Tests
 
                 tree.SelectedNode = tree.Nodes[1].Nodes[0];
                 Check(grid.ReadOnly && grid.Columns.Count == 2 && binding.Count == 1 &&
-                    !Button(editor, "Добавить строку").Enabled && !Button(editor, "Сохранить изменения").Enabled,
+                    !Button(editor, "Добавить строку").Enabled && !Button(editor, "Сохранить изменения").Enabled && !import.Enabled,
                     "Selecting a named query displays a filterable, read-only result.");
                 sql.Text = "SELECT 12 AS Номер, 'Насос' AS Устройство UNION ALL SELECT 45, 'Клапан'";
                 execute.PerformClick();
@@ -314,6 +334,48 @@ namespace AcadDevices.Tests
             finally
             {
                 File.Delete(path);
+            }
+        }
+
+
+        private static void CaptureModelScreenshots(string destination, string temp)
+        {
+            var database = ExampleDatabase(Path.Combine(temp, "Screenshot.db"));
+            using (var editor = new DbEditorForm())
+            {
+                var desktop = Screen.PrimaryScreen.WorkingArea;
+                editor.StartPosition = FormStartPosition.Manual;
+                editor.Location = new Point(desktop.Left + 8, desktop.Top + 8);
+                editor.Size = new Size(Math.Min(editor.Width, desktop.Width - 16), Math.Min(editor.Height, desktop.Height - 16));
+                editor.SetDatabase(database);
+                editor.Show();
+                Controls<CheckBox>(editor).Single(check => check.Text == "Показывать служебные таблицы").Checked = true;
+                var tree = Controls<TreeView>(editor).Single();
+                tree.SelectedNode = tree.Nodes[1].Nodes.Cast<TreeNode>().Single(node => node.Text == "Spec_Summary");
+                Capture(editor, Path.Combine(destination, "model-excel.png"));
+
+                using (var workbook = new DataSet())
+                {
+                    var sheet = workbook.Tables.Add("Devices");
+                    sheet.Columns.Add("Device_Id");
+                    sheet.Columns.Add("Name");
+                    sheet.Rows.Add("00112233-4455-6677-8899-AABBCCDDEE02", "Светильник А-1");
+                    var importer = new DatabaseExcelImporter(database);
+                    using (var dialog = new ExcelImportDialog("Devices", new[] { "Devices" },
+                        name => importer.Preview("Devices", workbook, name).Report, EditorTheme.Dark))
+                    {
+                        dialog.StartPosition = FormStartPosition.Manual;
+                        dialog.Location = new Point(editor.Left + 80, editor.Top + 95);
+                        Check(Button(dialog, "Сохранить в базу").Enabled && dialog.Report.Updated == 1,
+                            "Import preview enables confirmation for a valid sheet.");
+                        dialog.Show(editor);
+                        using (var bitmap = new Bitmap(dialog.Width, dialog.Height))
+                        {
+                            dialog.DrawToBitmap(bitmap, new Rectangle(Point.Empty, bitmap.Size));
+                            bitmap.Save(Path.Combine(destination, "import-preview.png"));
+                        }
+                    }
+                }
             }
         }
 

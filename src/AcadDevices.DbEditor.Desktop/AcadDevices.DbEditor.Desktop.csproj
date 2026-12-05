@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../AcadDevices.DbEditor/AcadDevices.DbEditor.csproj" />
+    <Reference Include="System.Windows.Forms" />
+  </ItemGroup>
+</Project>

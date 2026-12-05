@@ -17,8 +17,16 @@
 └── Contents\Win64\
     ├── AcadDevices.DbEditor.dll
     ├── AcadDevices.Core.dll
+    ├── AcadDevices.DbEditor.Desktop.exe (и файл .config)
+    ├── AcadDevices.Spreadsheet.config
+    ├── AncadXlsx.Core.dll, ClosedXML.dll и их зависимости
     ├── System.Data.SQLite.dll
-    └── x64\SQLite.Interop.dll
+    ├── x64\SQLite.Interop.dll
+    └── presets\ (три SQL-пресета)
 ```
+
+Для работы с базой модели NanoCAD распакуйте архив целиком и запустите
+`Contents\Win64\AcadDevices.DbEditor.Desktop.exe` внутри папки пакета.
+В редакторе откройте нужный файл `.db`.
 
 Чтобы удалить плагин, закройте AutoCAD и удалите папку `ANCAD_SQLite.bundle`. Файлы `.db` хранятся по выбранным вами путям.

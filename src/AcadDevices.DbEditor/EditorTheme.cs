@@ -34,7 +34,7 @@ namespace AcadDevices.DbEditor
         {
             control.ForeColor = Text;
             control.BackColor = window;
-            if (control is TextBox || control is TreeView)
+            if (control is TextBox || control is TreeView || control is ComboBox)
                 control.BackColor = Input;
             if (control is TextBox input)
                 input.BorderStyle = BorderStyle.FixedSingle;

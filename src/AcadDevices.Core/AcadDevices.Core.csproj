@@ -1,5 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
+    <Reference Include="System.Web.Extensions" />
+    <PackageReference Include="AncadXlsx.Core" Version="[0.1.0]" />
     <PackageReference Include="System.Data.SQLite.Core" Version="1.0.119" />
   </ItemGroup>
   <Import Project="../../packaging/SQLiteInterop.props" />

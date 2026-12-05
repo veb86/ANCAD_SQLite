@@ -7,11 +7,32 @@ from zipfile import ZipFile
 
 def verify(archive_path):
     bundle = "ANCAD_SQLite.bundle/"
-    binaries = (
+    x64_binaries = (
         "AcadDevices.DbEditor.dll",
+        "AcadDevices.DbEditor.Desktop.exe",
         "AcadDevices.Core.dll",
-        "System.Data.SQLite.dll",
         "x64/SQLite.Interop.dll",
+    )
+    managed_dependencies = (
+        "System.Data.SQLite.dll",
+        "AncadXlsx.Core.dll",
+        "ClosedXML.dll",
+        "ClosedXML.Parser.dll",
+        "DocumentFormat.OpenXml.dll",
+        "DocumentFormat.OpenXml.Framework.dll",
+        "ExcelNumberFormat.dll",
+        "Microsoft.Bcl.HashCode.dll",
+        "RBush.dll",
+        "SixLabors.Fonts.dll",
+        "System.Buffers.dll",
+        "System.Memory.dll",
+        "System.Numerics.Vectors.dll",
+        "System.Runtime.CompilerServices.Unsafe.dll",
+    )
+    presets = (
+        "presets/01_Spec_Summary.sql",
+        "presets/02_Cable_Journal.sql",
+        "presets/03_Panel_Groups.sql",
     )
     prefix = bundle + "Contents/Win64/"
     with ZipFile(archive_path) as archive:
@@ -19,7 +40,9 @@ def verify(archive_path):
         assert {info.filename for info in archive.infolist() if not info.is_dir()} == {
             "INSTALL.md",
             bundle + "PackageContents.xml",
-            *(prefix + binary for binary in binaries),
+            prefix + "AcadDevices.DbEditor.Desktop.exe.config",
+            prefix + "AcadDevices.Spreadsheet.config",
+            *(prefix + name for name in (*x64_binaries, *managed_dependencies, *presets)),
         }
         manifest = ET.fromstring(archive.read(bundle + "PackageContents.xml"))
         version = manifest.get("AppVersion")
@@ -37,13 +60,21 @@ def verify(archive_path):
             "Global": "DB_EDIT",
             "Local": "DB_EDIT",
         }
-        for binary in binaries:
-            if binary == "System.Data.SQLite.dll":
-                continue  # The managed SQLite provider loads the separate x64 native library.
+        for binary in (*x64_binaries, *managed_dependencies):
             image = archive.read(prefix + binary)
             pe_offset, = struct.unpack_from("<I", image, 0x3C)
             assert image[pe_offset:pe_offset + 4] == b"PE\0\0", binary
-            assert struct.unpack_from("<H", image, pe_offset + 4)[0] == 0x8664, binary
+            machine, = struct.unpack_from("<H", image, pe_offset + 4)
+            assert machine in ({0x8664} if binary in x64_binaries else {0x14C, 0x8664}), binary
+
+        binding = "{urn:schemas-microsoft-com:asm.v1}"
+        spreadsheet_config = ET.fromstring(archive.read(prefix + "AcadDevices.Spreadsheet.config"))
+        assert {entry.get("name") for entry in spreadsheet_config.findall(
+            f"./runtime/{binding}assemblyBinding/{binding}dependentAssembly/{binding}assemblyIdentity"
+        )} == {"System.Buffers", "System.Memory", "System.Numerics.Vectors", "System.Runtime.CompilerServices.Unsafe"}
+
+        for preset in presets:
+            assert "CREATE VIEW " in archive.read(prefix + preset).decode("utf-8"), preset
 
     print(f"Verified {archive_path.name}")
 

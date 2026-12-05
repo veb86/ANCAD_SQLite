@@ -51,25 +51,36 @@ namespace AcadDevices.Core
             }
         }
 
-        public IReadOnlyList<string> GetTables() =>
-            GetObjectNames("SELECT name " + UserTables + " ORDER BY name COLLATE NOCASE");
+        private const string UserViews =
+            "SELECT name FROM main.sqlite_schema WHERE type = 'view' ORDER BY name COLLATE NOCASE";
 
-        public IReadOnlyList<string> GetViews() => GetObjectNames(
-            "SELECT name FROM main.sqlite_schema WHERE type = 'view' ORDER BY name COLLATE NOCASE");
+        public IReadOnlyList<string> GetTables() => GetObjectNames(views: false);
 
-        private IReadOnlyList<string> GetObjectNames(string sql)
+        public IReadOnlyList<string> GetViews() => GetObjectNames(views: true);
+
+        private IReadOnlyList<string> GetObjectNames(bool views)
         {
-            var tables = new List<string>();
             using (var connection = OpenConnection())
-            using (var command = new SQLiteCommand(sql, connection))
+                return GetObjectNames(connection, views);
+        }
+
+        internal static IReadOnlyList<string> GetObjectNames(SQLiteConnection connection, bool views,
+            SQLiteTransaction transaction = null)
+        {
+            var names = new List<string>();
+            var sql = views ? UserViews : "SELECT name " + UserTables + " ORDER BY name COLLATE NOCASE";
+            using (var command = new SQLiteCommand(sql, connection, transaction))
             using (var reader = command.ExecuteReader())
             {
                 while (reader.Read())
-                    tables.Add(reader.GetString(0));
+                    names.Add(reader.GetString(0));
             }
 
-            return tables;
+            return names;
         }
+
+        public static bool IsMetadataTable(string name) =>
+            name.StartsWith("_Meta_", StringComparison.OrdinalIgnoreCase);
 
         public DataTable LoadView(string name) => ExecuteSql($"SELECT * FROM main.{Quote(name)}");
 
@@ -296,7 +307,7 @@ namespace AcadDevices.Core
             }
         }
 
-        private SQLiteConnection OpenConnection()
+        internal SQLiteConnection OpenConnection()
         {
             var connection = new SQLiteConnection(connectionString);
             try
@@ -311,14 +322,14 @@ namespace AcadDevices.Core
             }
         }
 
-        private static string Parameter(SQLiteCommand command, object value)
+        internal static string Parameter(SQLiteCommand command, object value)
         {
             var name = "@p" + command.Parameters.Count;
             command.Parameters.AddWithValue(name, value);
             return name;
         }
 
-        private static string Quote(string name) => "\"" + name.Replace("\"", "\"\"") + "\"";
+        internal static string Quote(string name) => "\"" + name.Replace("\"", "\"\"") + "\"";
 
         private static SqliteColumnType? ColumnType(string declaration)
         {

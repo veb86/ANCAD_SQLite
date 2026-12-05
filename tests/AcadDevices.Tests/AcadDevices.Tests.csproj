@@ -4,7 +4,14 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../../src/AcadDevices.DbEditor/AcadDevices.DbEditor.csproj" />
+    <ProjectReference Include="../../src/AcadDevices.DbEditor.Desktop/AcadDevices.DbEditor.Desktop.csproj" ReferenceOutputAssembly="false" />
+    <Reference Include="System.IO.Compression" />
+    <Reference Include="System.IO.Compression.FileSystem" />
     <Reference Include="System.Drawing" />
     <Reference Include="System.Windows.Forms" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="../../examples/drawing-model.db;../../examples/spec-template.xlsx;../../examples/presets/*.sql"
+          Link="examples/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

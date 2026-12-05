@@ -9,7 +9,7 @@ using AcadDevices.Core;
 
 namespace AcadDevices.DbEditor
 {
-    internal sealed class DbEditorForm : Form
+    internal sealed partial class DbEditorForm : Form
     {
         private const string DatabaseFilter = "База данных SQLite (*.db)|*.db";
         private readonly ToolTip toolTip = new ToolTip();
@@ -21,7 +21,12 @@ namespace AcadDevices.DbEditor
             TextAlign = ContentAlignment.MiddleLeft
         };
         private readonly TreeNode tables = new TreeNode("Таблицы");
-        private readonly TreeNode views = new TreeNode("Именованные запросы");
+        private readonly TreeNode views = new TreeNode("Представления");
+        private readonly TreeNode metadata = new TreeNode("Системные (_Meta_*)");
+        private readonly CheckBox showMetadata = new CheckBox
+        {
+            Text = "Показывать служебные таблицы", AutoSize = true
+        };
         private readonly TreeView navigation = new TreeView
         {
             Dock = DockStyle.Fill,
@@ -71,6 +76,9 @@ namespace AcadDevices.DbEditor
         private readonly Button save;
         private readonly Button cancel;
         private readonly Button execute;
+        private readonly Button applyPreset;
+        private readonly Button exportExcel;
+        private readonly Button importExcel;
         private EditorTheme theme;
         private SqliteDatabase database;
         private SqliteTable table;
@@ -78,7 +86,9 @@ namespace AcadDevices.DbEditor
         private bool changingSelection;
         private bool statusIsError;
 
-        internal DbEditorForm()
+        internal string RequestedHandle { get; private set; }
+
+        internal DbEditorForm(bool allowDrawingSelection = false)
         {
             Text = "Редактор базы данных SQLite";
             StartPosition = FormStartPosition.CenterParent;
@@ -96,6 +106,9 @@ namespace AcadDevices.DbEditor
             save = MakeButton("Сохранить изменения", () => Run(Save));
             cancel = MakeButton("Отменить", () => Run(Cancel));
             execute = MakeButton("Выполнить", ExecuteSql);
+            applyPreset = MakeButton("Применить SQL-пресет…", () => Run(ApplyPreset));
+            exportExcel = MakeButton("Экспорт в Excel по шаблону…", () => Run(ExportExcel));
+            importExcel = MakeButton("Импорт из Excel…", () => Run(ImportExcel));
             toolTip.SetToolTip(execute, "Выполнить SQL (Ctrl+Enter)");
 
             navigation.Nodes.AddRange(new[] { tables, views });
@@ -104,6 +117,7 @@ namespace AcadDevices.DbEditor
             BuildLayout();
 
             navigation.AfterSelect += (sender, args) => ChangeSelection(args.Node);
+            showMetadata.CheckedChanged += (sender, args) => Run(ToggleMetadata);
             sql.KeyDown += (sender, args) =>
             {
                 if (args.Control && args.KeyCode == Keys.Enter)
@@ -134,6 +148,8 @@ namespace AcadDevices.DbEditor
                 }
             };
             grid.DataError += (sender, args) => SetStatus(args.Exception.Message, isError: true);
+            if (allowDrawingSelection)
+                AddDrawingMenu();
 
             ApplyTheme();
             UpdateControls();
@@ -142,11 +158,15 @@ namespace AcadDevices.DbEditor
         private void BuildLayout()
         {
             var fileButtons = MakeBar(createFile, openFile);
-            var fileBar = new TableLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, ColumnCount = 2 };
+            var fileBar = new TableLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, ColumnCount = 2, RowCount = 2 };
             fileBar.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
             fileBar.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
             fileBar.Controls.Add(fileButtons, 0, 0);
             fileBar.Controls.Add(path, 1, 0);
+            var exchangeBar = MakeBar(applyPreset, exportExcel, importExcel);
+            exchangeBar.Margin = new Padding(0, 5, 0, 0);
+            fileBar.Controls.Add(exchangeBar, 0, 1);
+            fileBar.SetColumnSpan(exchangeBar, 2);
 
             var dataPane = new TableLayoutPanel
             {
@@ -169,9 +189,14 @@ namespace AcadDevices.DbEditor
                 ColumnCount = 2,
                 RowCount = 1
             };
-            workspace.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 218));
+            var objects = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 2 };
+            objects.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+            objects.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            objects.Controls.Add(navigation, 0, 0);
+            objects.Controls.Add(showMetadata, 0, 1);
+            workspace.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 230));
             workspace.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-            workspace.Controls.Add(navigation, 0, 0);
+            workspace.Controls.Add(objects, 0, 0);
             workspace.Controls.Add(dataPane, 1, 0);
 
             var queryPane = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 3 };
@@ -218,7 +243,10 @@ namespace AcadDevices.DbEditor
         protected override void OnFormClosing(FormClosingEventArgs e)
         {
             if (!CanDiscardEdits())
+            {
+                RequestedHandle = null;
                 e.Cancel = true;
+            }
             base.OnFormClosing(e);
         }
 
@@ -229,9 +257,36 @@ namespace AcadDevices.DbEditor
                 createFile?.Image?.Dispose();
                 openFile?.Image?.Dispose();
                 toolTip.Dispose();
+                grid.ContextMenuStrip?.Dispose();
                 rows.Dispose();
             }
             base.Dispose(disposing);
+        }
+
+        private void AddDrawingMenu()
+        {
+            var menu = new ContextMenuStrip();
+            grid.ContextMenuStrip = menu;
+            var show = menu.Items.Add("Показать объект в чертеже");
+            string handle = null;
+            menu.Opening += (sender, args) =>
+            {
+                var column = grid.Columns.Cast<DataGridViewColumn>().FirstOrDefault(candidate =>
+                    string.Equals(candidate.HeaderText, "Handle", StringComparison.OrdinalIgnoreCase));
+                var row = grid.CurrentRow;
+                handle = column == null || row == null ? null : Convert.ToString(row.Cells[column.Index].Value);
+                args.Cancel = string.IsNullOrWhiteSpace(handle);
+            };
+            grid.CellMouseDown += (sender, args) =>
+            {
+                if (args.Button == MouseButtons.Right && args.RowIndex >= 0 && args.ColumnIndex >= 0)
+                    grid.CurrentCell = grid.Rows[args.RowIndex].Cells[args.ColumnIndex];
+            };
+            show.Click += (sender, args) =>
+            {
+                RequestedHandle = handle;
+                Close();
+            };
         }
 
         private void CreateDatabase()
@@ -266,8 +321,9 @@ namespace AcadDevices.DbEditor
             navigation.BeginUpdate();
             try
             {
-                AddNodes(tables, tableNames);
+                AddNodes(tables, tableNames.Where(name => !SqliteDatabase.IsMetadataTable(name)));
                 AddNodes(views, viewNames);
+                AddNodes(metadata, tableNames.Where(SqliteDatabase.IsMetadataTable));
             }
             finally
             {
@@ -278,7 +334,7 @@ namespace AcadDevices.DbEditor
                 return;
 
             var match = previousRoot?.Nodes.Cast<TreeNode>().FirstOrDefault(node => node.Text == previous.Text);
-            var next = match ?? tables.FirstNode ?? views.FirstNode;
+            var next = match ?? tables.FirstNode ?? views.FirstNode ?? (showMetadata.Checked ? metadata.FirstNode : null);
             if (next == null)
             {
                 ShowData(null);
@@ -296,12 +352,37 @@ namespace AcadDevices.DbEditor
             }
         }
 
-        private static void AddNodes(TreeNode root, IReadOnlyList<string> names)
+        private static void AddNodes(TreeNode root, IEnumerable<string> names)
         {
             root.Nodes.Clear();
             foreach (var name in names)
                 root.Nodes.Add(new TreeNode(name) { ToolTipText = name });
             root.Expand();
+        }
+
+        private void ToggleMetadata()
+        {
+            if (showMetadata.Checked)
+            {
+                if (metadata.TreeView == null)
+                {
+                    navigation.Nodes.Add(metadata);
+                    metadata.Expand();
+                }
+                return;
+            }
+
+            var reload = loadedNode?.Parent == metadata;
+            if (reload && !CanDiscardEdits())
+            {
+                showMetadata.Checked = true;
+                return;
+            }
+            if (reload)
+                SelectNode(null);
+            navigation.Nodes.Remove(metadata);
+            if (reload)
+                RebuildNavigation(database.GetTables(), database.GetViews(), showObject: true);
         }
 
         private void SelectNode(TreeNode node)
@@ -331,7 +412,7 @@ namespace AcadDevices.DbEditor
 
         private void ShowObject(TreeNode node, bool keepFilters = false)
         {
-            var snapshot = node.Parent == tables ? database.LoadTable(node.Text) : null;
+            var snapshot = node.Parent == views ? null : database.LoadTable(node.Text);
             ShowData(snapshot?.Data ?? database.LoadView(node.Text), snapshot, keepFilters);
             SelectNode(node);
         }
@@ -383,6 +464,8 @@ namespace AcadDevices.DbEditor
         private void UpdateControls()
         {
             addRow.Enabled = deleteRow.Enabled = save.Enabled = cancel.Enabled = table != null;
+            applyPreset.Enabled = exportExcel.Enabled = showMetadata.Enabled = database != null;
+            importExcel.Enabled = table != null;
             sql.Enabled = database != null;
             execute.Enabled = database != null && !string.IsNullOrWhiteSpace(sql.Text);
         }

@@ -1,0 +1,26 @@
+{
+  "format": "BobrovXDATA.schema",
+  "version": 1,
+  "parameters": [
+    { "id": "Name", "type": "String", "caption": "Название" },
+    { "id": "Panel_Device_Id", "type": "String", "caption": "GUID щита" },
+    { "id": "Mark", "type": "String", "caption": "Марка" },
+    { "id": "Length", "type": "Double", "caption": "Длина" },
+    { "id": "Start_Device_Id", "type": "String", "caption": "GUID начала" },
+    { "id": "End_Device_Id", "type": "String", "caption": "GUID конца" },
+    { "id": "Spec_Pos", "type": "String", "caption": "Позиция" },
+    { "id": "Spec_Name", "type": "String", "caption": "Наименование" },
+    { "id": "Spec_Count", "type": "Double", "caption": "Количество", "default": 1 },
+    {
+      "id": "Spec",
+      "type": "Repeat",
+      "caption": "Спецификация №{n}",
+      "fields": { "pos": "Spec_Pos", "name": "Spec_Name", "count": "Spec_Count" }
+    }
+  ],
+  "templates": [
+    { "id": "Panels", "caption": "Щиты", "entityTypes": ["BlockReference"], "parameters": ["Name"] },
+    { "id": "Devices", "caption": "Устройства", "entityTypes": ["BlockReference"], "parameters": ["Name", "Panel_Device_Id", "Spec"] },
+    { "id": "Cables", "caption": "Кабели", "entityTypes": ["Polyline"], "parameters": ["Mark", "Length", "Start_Device_Id", "End_Device_Id"] }
+  ]
+}

@@ -9,6 +9,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AcadDevices.Core", "src\Aca
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AcadDevices.DbEditor", "src\AcadDevices.DbEditor\AcadDevices.DbEditor.csproj", "{FFD28E90-801B-4873-9D95-B352CE968CED}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AcadDevices.DbEditor.Desktop", "src\AcadDevices.DbEditor.Desktop\AcadDevices.DbEditor.Desktop.csproj", "{9BAA1FBA-20F7-45D0-B3FD-5786236E23C0}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|x64 = Debug|x64
@@ -23,6 +25,10 @@ Global
 		{FFD28E90-801B-4873-9D95-B352CE968CED}.Debug|x64.Build.0 = Debug|x64
 		{FFD28E90-801B-4873-9D95-B352CE968CED}.Release|x64.ActiveCfg = Release|x64
 		{FFD28E90-801B-4873-9D95-B352CE968CED}.Release|x64.Build.0 = Release|x64
+		{9BAA1FBA-20F7-45D0-B3FD-5786236E23C0}.Debug|x64.ActiveCfg = Debug|x64
+		{9BAA1FBA-20F7-45D0-B3FD-5786236E23C0}.Debug|x64.Build.0 = Debug|x64
+		{9BAA1FBA-20F7-45D0-B3FD-5786236E23C0}.Release|x64.ActiveCfg = Release|x64
+		{9BAA1FBA-20F7-45D0-B3FD-5786236E23C0}.Release|x64.Build.0 = Release|x64
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
@@ -30,5 +36,6 @@ Global
 	GlobalSection(NestedProjects) = preSolution
 		{17938ABF-3355-4F54-86C0-7E70CC39F2EC} = {827E0CD3-B72D-47B6-A68D-7590B98EB39B}
 		{FFD28E90-801B-4873-9D95-B352CE968CED} = {827E0CD3-B72D-47B6-A68D-7590B98EB39B}
+		{9BAA1FBA-20F7-45D0-B3FD-5786236E23C0} = {827E0CD3-B72D-47B6-A68D-7590B98EB39B}
 	EndGlobalSection
 EndGlobal
