@@ -43,7 +43,7 @@
 `AcadDevices.Core` выполняет операции SQLite и предоставляет снимок на основе
 `DataTable` через `SqliteDatabase.LoadTable`. `SaveTable` сохраняет снимок и
 возвращает новые данные с присвоенными значениями. `AcadDevices.DbEditor`
-содержит команду AutoCAD и формы Windows Forms.
+содержит команды AutoCAD и формы Windows Forms.
 
 Ссылки на Autodesk AutoCAD 2020 (23.1) восстанавливаются из NuGet. AutoCAD
 предоставляет свои DLL при загрузке. В выходную папку попадают управляемая
@@ -52,7 +52,7 @@
 ```powershell
 dotnet build AcadDevices.sln -c Release -p:Platform=x64
 dotnet msbuild scripts/Package.proj
-python tests/verify_package.py artifacts/ANCAD_SQLite-manual-install-v1.2.0.zip
+python tests/verify_package.py artifacts/ANCAD_SQLite-manual-install-v1.3.0.zip
 
 dotnet build tests/AcadDevices.Tests -c Release -p:Platform=x64
 ./tests/AcadDevices.Tests/bin/x64/Release/AcadDevices.Tests.exe
@@ -67,6 +67,53 @@ dotnet build tests/AcadDevices.Tests -c Release -p:Platform=x64
 
 GitHub Actions собирает и проверяет архив. При успешной сборке основной ветки
 репозитория новый `Version` из `Directory.Build.props` публикуется как релиз.
+
+## Выгрузка выделения AutoCAD в SQLite
+
+1. В открытом чертеже включите `PICKFIRST` и выделите нужные объекты.
+2. Запустите `DB_EXPORT_SELECTION` и выберите SQL-сценарий. Пример
+   [SelectedObjects.sql](examples/selection/SelectedObjects.sql) входит в ZIP
+   в папке `ANCAD_SQLite.bundle/Contents/Win64/selection`.
+3. Укажите путь к новой базе `.db`. По завершении AutoCAD выводит путь, число
+   прочитанных объектов и ошибок и первые строки последнего SQL-результата.
+   Готовую базу можно открыть командой `DB_EDIT`.
+
+При каждом запуске команда заново считывает текущий набор PICKFIRST. Объекты
+открываются для чтения. Если объект прочитать не удалось, команда сообщает
+об ошибке и продолжает читать остальные объекты. Выходной файл создаётся,
+если удалось прочитать хотя бы один объект и успешно выполнить весь сценарий.
+
+В начале сценария доступны следующие таблицы. Они сохраняются в новой базе,
+если сценарий их не удаляет.
+
+| Таблица | Данные |
+|---|---|
+| `CAD_OBJECTS` | `Handle`, имя типа `.NET` (`EntityType`), DXF-класс (`DxfName`), `Layer`, `BlockName`, `Length`, `Area`, границы объекта `MinX/MinY/MinZ` и `MaxX/MaxY/MaxZ`, характерная точка `OriginX/OriginY/OriginZ` и направление лучей и прямых `DirectionX/DirectionY/DirectionZ` в координатах чертежа |
+| `CAD_XDATA` | `Handle`, `Application` (RegApp), `OrderIndex`, `TypeCode`, `Value`, `ValueX/ValueY/ValueZ` |
+| `CAD_ATTRIBUTES` | `Handle`, `Tag`, `Value`, `OrderIndex`, `IsConstant` (1 для постоянного атрибута из определения блока) |
+| `CAD_XRECORDS` | `Handle`, `RecordPath`, `RecordName`, `OrderIndex`, `TypeCode`, `Value`, `ValueX/ValueY/ValueZ` |
+
+Таблицы связаны по `Handle`. Недоступные свойства имеют значение `NULL`.
+`OrderIndex` начинается с нуля и сохраняет порядок во всём буфере XDATA,
+в списке атрибутов или внутри отдельного XRecord. Строки XDATA с
+`TypeCode = 1001` отмечают начало RegApp. `Value` сохраняет INTEGER, REAL,
+TEXT, BLOB или NULL SQLite. Ссылки на объекты представлены текстом Handle,
+а точки и векторы хранятся в `ValueX/ValueY/ValueZ`. Для пустого XRecord
+создаётся строка с `NULL` в `OrderIndex` и `TypeCode`. В `RecordPath` имена
+разделены косой чертой, при этом `~` в имени записывается как `~0`, а `/`
+как `~1`. На объект читаются до 32 уровней вложенных словарей, до 4096
+записей словаря и до 65 536 значений XRecord. Пропуски по этим пределам
+отмечаются предупреждением.
+
+Сценарий выполняется на том же соединении SQLite и может использовать временные
+таблицы, представления, триггеры и собственные транзакции. Завершите открытые
+транзакции внутри сценария. Работа идёт в файле рядом с выбранным путём.
+При успехе файл перемещается на выбранный путь, а при ошибке удаляется и
+AutoCAD выводит строку и текст команды. Выходной путь должен быть свободен.
+`ATTACH`, `VACUUM INTO`, загрузка расширений и смена общих каталогов SQLite
+через сценарий недоступны.
+
+[Шаги проверки в AutoCAD](examples/selection/README.md)
 
 ## Модель чертежа и Excel
 

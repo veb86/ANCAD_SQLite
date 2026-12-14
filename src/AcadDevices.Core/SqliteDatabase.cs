@@ -97,25 +97,31 @@ namespace AcadDevices.Core
                     if (reader.FieldCount == 0)
                         continue;
 
-                    result = new DataTable();
-                    for (var index = 0; index < reader.FieldCount; index++)
-                    {
-                        // SQL may return multiple columns with the same label.
-                        var column = result.Columns.Add("Column" + index, typeof(object));
-                        column.Caption = reader.GetName(index);
-                    }
-
-                    while (reader.Read())
-                    {
-                        var values = new object[reader.FieldCount];
-                        reader.GetValues(values);
-                        result.Rows.Add(values);
-                    }
+                    result = ReadSqlResult(reader);
                 }
                 while (reader.NextResult());
 
                 return result;
             }
+        }
+
+        internal static DataTable ReadSqlResult(SQLiteDataReader reader)
+        {
+            var result = new DataTable();
+            for (var index = 0; index < reader.FieldCount; index++)
+            {
+                // SQL may return multiple columns with the same label.
+                var column = result.Columns.Add("Column" + index, typeof(object));
+                column.Caption = reader.GetName(index);
+            }
+
+            while (reader.Read())
+            {
+                var values = new object[reader.FieldCount];
+                reader.GetValues(values);
+                result.Rows.Add(values);
+            }
+            return result;
         }
 
         public int ExecuteNonQuery(string sql, params SQLiteParameter[] parameters)

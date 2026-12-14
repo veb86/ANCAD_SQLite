@@ -29,6 +29,9 @@ namespace AcadDevices.Tests
                 Test("Transaction rollback and stale edits", () => CheckRollback(database));
                 Test("Model schema, typed snapshot, cascade, and safe Sync", () => CheckModel(temp));
                 Test("Atomic SQLite view preset packages", () => CheckPresets(temp));
+                Test("Selected CAD objects, typed XDATA, attributes, and nested XRecords", () => CheckCadSelection(temp));
+                Test("SQLite selection scripts, diagnostics, and atomic publication", () => CheckCadScriptFailure(temp));
+                Test("Packaged selection script with a larger typed snapshot", () => CheckSelectionExample(temp));
                 Test("Example model, presets and XLSX formula caches", () => CheckExport(temp));
                 Test("XLSX preview, confirmed writes and rollback", () => CheckImport(temp));
                 Test("Packaged XLSX libraries in a .NET host without redirects", () => CheckHostBindings(temp));
@@ -409,15 +412,15 @@ namespace AcadDevices.Tests
                 throw new InvalidOperationException(message);
         }
 
-        private static void Throws<T>(Action action) where T : Exception
+        private static T Throws<T>(Action action) where T : Exception
         {
             try
             {
                 action();
             }
-            catch (T)
+            catch (T error)
             {
-                return;
+                return error;
             }
 
             throw new InvalidOperationException("Expected " + typeof(T).Name);

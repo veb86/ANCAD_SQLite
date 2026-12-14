@@ -17,6 +17,7 @@
     <EditorConfig Include="AcadDevices.Spreadsheet.config" />
     <Desktop Include="AcadDevices.DbEditor.Desktop.exe;AcadDevices.DbEditor.Desktop.exe.config" />
     <Preset Include="$(Root)examples/presets/*.sql" />
+    <SelectionScript Include="$(Root)examples/selection/*.sql" />
   </ItemGroup>
   <Target Name="Package">
     <Error Condition="!Exists('$(BuildOutput)%(Binary.Identity)')"
@@ -29,6 +30,7 @@
     <Copy SourceFiles="@(Desktop->'$(DesktopOutput)%(Identity)')"
           DestinationFiles="@(Desktop->'$(Bundle)Contents/Win64/%(Identity)')" />
     <Copy SourceFiles="@(Preset)" DestinationFolder="$(Bundle)Contents/Win64/presets" />
+    <Copy SourceFiles="@(SelectionScript)" DestinationFolder="$(Bundle)Contents/Win64/selection" />
     <Copy SourceFiles="$(Root)packaging/PackageContents.xml" DestinationFolder="$(Bundle)" />
     <XmlPoke XmlInputPath="$(Bundle)PackageContents.xml" Query="/ApplicationPackage/@AppVersion" Value="$(Version)" />
     <Copy SourceFiles="$(Root)packaging/INSTALL.md" DestinationFolder="$(Stage)" />

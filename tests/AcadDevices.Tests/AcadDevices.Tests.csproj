@@ -13,5 +13,7 @@
   <ItemGroup>
     <None Include="../../examples/drawing-model.db;../../examples/spec-template.xlsx;../../examples/presets/*.sql"
           Link="examples/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../examples/selection/SelectedObjects.sql"
+          Link="examples/selection/SelectedObjects.sql" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

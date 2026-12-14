@@ -34,6 +34,7 @@ def verify(archive_path):
         "presets/02_Cable_Journal.sql",
         "presets/03_Panel_Groups.sql",
     )
+    selection_script = "selection/SelectedObjects.sql"
     prefix = bundle + "Contents/Win64/"
     with ZipFile(archive_path) as archive:
         assert archive.testzip() is None
@@ -42,6 +43,7 @@ def verify(archive_path):
             bundle + "PackageContents.xml",
             prefix + "AcadDevices.DbEditor.Desktop.exe.config",
             prefix + "AcadDevices.Spreadsheet.config",
+            prefix + selection_script,
             *(prefix + name for name in (*x64_binaries, *managed_dependencies, *presets)),
         }
         manifest = ET.fromstring(archive.read(bundle + "PackageContents.xml"))
@@ -56,10 +58,10 @@ def verify(archive_path):
         entry = manifest.find("./Components/ComponentEntry")
         assert entry.get("ModuleName") == "./Contents/Win64/AcadDevices.DbEditor.dll"
         assert entry.get("LoadOnCommandInvocation") == "True"
-        assert entry.find("./Commands/Command").attrib == {
-            "Global": "DB_EDIT",
-            "Local": "DB_EDIT",
-        }
+        assert [command.attrib for command in entry.findall("./Commands/Command")] == [
+            {"Global": "DB_EDIT", "Local": "DB_EDIT"},
+            {"Global": "DB_EXPORT_SELECTION", "Local": "DB_EXPORT_SELECTION"},
+        ]
         for binary in (*x64_binaries, *managed_dependencies):
             image = archive.read(prefix + binary)
             pe_offset, = struct.unpack_from("<I", image, 0x3C)
@@ -75,6 +77,7 @@ def verify(archive_path):
 
         for preset in presets:
             assert "CREATE VIEW " in archive.read(prefix + preset).decode("utf-8"), preset
+        assert "FROM CAD_OBJECTS" in archive.read(prefix + selection_script).decode("utf-8")
 
     print(f"Verified {archive_path.name}")
 
