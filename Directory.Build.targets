@@ -1,0 +1,6 @@
+<Project>
+  <ItemGroup Condition="'$(TargetFramework)' == 'net48'">
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3"
+                      PrivateAssets="all" />
+  </ItemGroup>
+</Project>

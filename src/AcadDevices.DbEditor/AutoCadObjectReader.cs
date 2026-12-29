@@ -3,9 +3,15 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Reflection;
 using AcadDevices.Core;
+#if NANOCAD
+using Teigha.DatabaseServices;
+using Teigha.Geometry;
+using AcException = Teigha.Runtime.Exception;
+#else
 using Autodesk.AutoCAD.DatabaseServices;
 using Autodesk.AutoCAD.Geometry;
 using AcException = Autodesk.AutoCAD.Runtime.Exception;
+#endif
 
 namespace AcadDevices.DbEditor
 {

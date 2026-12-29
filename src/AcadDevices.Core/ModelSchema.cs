@@ -4,7 +4,11 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
+#if NANOCAD
+using System.Text.Json;
+#else
 using System.Web.Script.Serialization;
+#endif
 
 namespace AcadDevices.Core
 {
@@ -68,10 +72,36 @@ namespace AcadDevices.Core
         internal Dictionary<string, Template> Templates { get; } = new Dictionary<string, Template>(Names);
         internal IEnumerable<Parameter> Collections { get; private set; }
 
+#if NANOCAD
+        private static object ReadValue(JsonElement value)
+        {
+            switch (value.ValueKind)
+            {
+                case JsonValueKind.Object:
+                    return value.EnumerateObject().ToDictionary(pair => pair.Name, pair => ReadValue(pair.Value));
+                case JsonValueKind.Array: return value.EnumerateArray().Select(ReadValue).ToArray();
+                case JsonValueKind.String: return value.GetString();
+                case JsonValueKind.Number:
+                    if (value.TryGetInt32(out var integer)) return integer;
+                    return value.GetDouble();
+                case JsonValueKind.Null: return null;
+                default: return value.GetBoolean();
+            }
+        }
+#endif
+
         internal static ModelSchema Parse(string json)
         {
+#if NANOCAD
+            if (json.Length > 16 * 1024 * 1024)
+                throw new InvalidDataException("Слишком большая схема.");
+            IDictionary<string, object> root;
+            using (var document = JsonDocument.Parse(json.TrimStart('\uFEFF')))
+                root = Object(ReadValue(document.RootElement), "schema");
+#else
             var root = Object(new JavaScriptSerializer { MaxJsonLength = 16 * 1024 * 1024 }
                 .DeserializeObject(json.TrimStart('\uFEFF')), "schema");
+#endif
             if (!Equals(Get(root, "format"), "BobrovXDATA.schema") ||
                 !(Get(root, "version") is int version) || version < 1)
                 throw new InvalidDataException("Ожидается схема BobrovXDATA с положительным номером версии.");

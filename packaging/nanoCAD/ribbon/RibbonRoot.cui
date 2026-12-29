@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<RibbonRoot>
+  <RibbonPanelSourceCollection>
+    <RibbonPanelSource UID="ANCAD_SQLite_Panel" Text="SQLite">
+      <RibbonCommandButton Text="Редактор базы" ButtonStyle="LargeWithHorizontalText" MenuMacroID="DB_EDIT" />
+      <RibbonCommandButton Text="Выгрузить выделение" ButtonStyle="LargeWithHorizontalText" MenuMacroID="DB_EXPORT_SELECTION" />
+    </RibbonPanelSource>
+  </RibbonPanelSourceCollection>
+  <RibbonTabSourceCollection>
+    <RibbonTabSource UID="ANCAD_SQLite_Tab" Text="ANCAD SQLite">
+      <RibbonPanelSourceReference PanelId="ANCAD_SQLite_Panel" />
+    </RibbonTabSource>
+  </RibbonTabSourceCollection>
+</RibbonRoot>

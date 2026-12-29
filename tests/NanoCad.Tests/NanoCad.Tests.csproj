@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net6.0-windows</TargetFramework>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <SelfContained>false</SelfContained>
+    <UseWindowsForms>true</UseWindowsForms>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <DefineConstants>$(DefineConstants);NANOCAD</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/AcadDevices.NanoCad/AcadDevices.NanoCad.csproj" />
+    <Compile Include="../AcadDevices.Tests/*.cs" />
+    <None Include="../../examples/drawing-model.db;../../examples/spec-template.xlsx;../../examples/presets/*.sql"
+          Link="examples/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../examples/selection/SelectedObjects.sql"
+          Link="examples/selection/SelectedObjects.sql" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

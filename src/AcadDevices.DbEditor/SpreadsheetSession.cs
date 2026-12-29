@@ -10,6 +10,11 @@ namespace AcadDevices.DbEditor
     // libraries their own policy so loading the plug-in needs no changes to acad.exe.config.
     internal sealed class SpreadsheetSession : IDisposable
     {
+#if NANOCAD
+        internal SpreadsheetWorker Worker { get; } = new SpreadsheetWorker();
+
+        public void Dispose() => Worker.CloseWorkbook();
+#else
         private readonly AppDomain domain;
 
         internal SpreadsheetSession()
@@ -39,6 +44,7 @@ namespace AcadDevices.DbEditor
         {
             AppDomain.Unload(domain);
         }
+#endif
     }
 
     /// <summary>Executes one spreadsheet operation in its configured application domain.</summary>
@@ -48,7 +54,11 @@ namespace AcadDevices.DbEditor
         private DataSet workbook;
         private ExcelImportPreview preview;
 
+#if NANOCAD
+        internal void CloseWorkbook() => workbook?.Dispose();
+#else
         public override object InitializeLifetimeService() => null;
+#endif
 
         public SpreadsheetExportResult Export(string databaseFile, string template, string output)
         {

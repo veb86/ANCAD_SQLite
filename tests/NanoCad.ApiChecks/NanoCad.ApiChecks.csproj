@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <PlatformTarget>AnyCPU</PlatformTarget>
+    <LangVersion>latest</LangVersion>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="ModPlus.nanoCAD.API.24;ModPlus.nanoCAD.API.25;ModPlus.nanoCAD.API.26"
+                      Version="2.0.0" ExcludeAssets="all" GeneratePathProperty="true" />
+    <None Include="$(PkgModPlus_nanoCAD_API_24)/lib/net6.0/*.dll" Link="24/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="$(PkgModPlus_nanoCAD_API_25)/lib/net6.0/*.dll" Link="25/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="$(PkgModPlus_nanoCAD_API_26)/lib/net6.0/*.dll" Link="26/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

@@ -1,8 +1,15 @@
 using System;
+#if NANOCAD
+using Teigha.DatabaseServices;
+using HostMgd.EditorInput;
+using Teigha.Runtime;
+using AcException = Teigha.Runtime.Exception;
+#else
 using Autodesk.AutoCAD.DatabaseServices;
 using Autodesk.AutoCAD.EditorInput;
 using Autodesk.AutoCAD.Runtime;
 using AcException = Autodesk.AutoCAD.Runtime.Exception;
+#endif
 
 namespace AcadDevices.DbEditor
 {

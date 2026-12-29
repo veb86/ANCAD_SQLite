@@ -174,6 +174,10 @@ namespace AcadDevices.Tests
         {
             var temp = Path.Combine(directory, "XlsxHost");
             Directory.CreateDirectory(temp);
+#if NANOCAD
+            {
+                var check = new SpreadsheetHostCheck();
+#else
             var app = new AppDomainSetup
             {
                 ApplicationBase = AppDomain.CurrentDomain.BaseDirectory,
@@ -186,6 +190,7 @@ namespace AcadDevices.Tests
             {
                 var check = (SpreadsheetHostCheck)domain.CreateInstanceAndUnwrap(
                     typeof(SpreadsheetHostCheck).Assembly.FullName, typeof(SpreadsheetHostCheck).FullName);
+#endif
                 var database = ExampleDatabase(Path.Combine(temp, "Host.db"));
                 var template = Path.Combine(Examples, "spec-template.xlsx");
                 var output = Path.Combine(temp, "Host.xlsx");
@@ -204,10 +209,12 @@ namespace AcadDevices.Tests
                 Check(File.Exists(output) && database.ExecuteQuery("SELECT Name FROM Devices WHERE Name = 'Updated in CAD-style host'").Rows.Count == 1,
                     "The CAD-style host produced a workbook and committed the imported change.");
             }
+#if !NANOCAD
             finally
             {
                 AppDomain.Unload(domain);
             }
+#endif
         }
 
         private static void CheckExport(string directory)

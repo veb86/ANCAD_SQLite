@@ -1,10 +1,13 @@
-<Project DefaultTargets="Package">
+<Project DefaultTargets="Package;PackageNanoCad">
   <Import Project="../Directory.Build.props" />
   <PropertyGroup>
     <Root>$(MSBuildThisFileDirectory)../</Root>
     <Artifacts>$(Root)artifacts/</Artifacts>
     <BuildOutput>$(Root)src/AcadDevices.DbEditor/bin/x64/Release/</BuildOutput>
     <DesktopOutput>$(Root)src/AcadDevices.DbEditor.Desktop/bin/x64/Release/</DesktopOutput>
+    <NanoOutput>$(Root)src/AcadDevices.NanoCad/bin/x64/Release/win-x64/</NanoOutput>
+    <NanoStage>$(Artifacts)nanoCAD/</NanoStage>
+    <NanoArchive>$(Artifacts)ANCAD_SQLite-nanoCAD24-26-v$(Version).zip</NanoArchive>
     <Stage>$(Artifacts)manual-install/</Stage>
     <Bundle>$(Stage)ANCAD_SQLite.bundle/</Bundle>
     <Archive>$(Artifacts)ANCAD_SQLite-manual-install-v$(Version).zip</Archive>
@@ -14,6 +17,9 @@
     <Binary Include="AncadXlsx.Core.dll;ClosedXML.dll;ClosedXML.Parser.dll;DocumentFormat.OpenXml.dll;DocumentFormat.OpenXml.Framework.dll" />
     <Binary Include="ExcelNumberFormat.dll;Microsoft.Bcl.HashCode.dll;RBush.dll;SixLabors.Fonts.dll" />
     <Binary Include="System.Buffers.dll;System.Memory.dll;System.Numerics.Vectors.dll;System.Runtime.CompilerServices.Unsafe.dll" />
+    <NanoBinary Include="AcadDevices.NanoCad.dll;AcadDevices.NanoCad.deps.json;AcadDevices.NanoCad.runtimeconfig.json" />
+    <NanoBinary Include="System.Data.SQLite.dll;SQLite.Interop.dll;System.IO.Packaging.dll" />
+    <NanoBinary Include="AncadXlsx.Core.dll;ClosedXML.dll;ClosedXML.Parser.dll;DocumentFormat.OpenXml.dll;DocumentFormat.OpenXml.Framework.dll;ExcelNumberFormat.dll;RBush.dll;SixLabors.Fonts.dll" />
     <EditorConfig Include="AcadDevices.Spreadsheet.config" />
     <Desktop Include="AcadDevices.DbEditor.Desktop.exe;AcadDevices.DbEditor.Desktop.exe.config" />
     <Preset Include="$(Root)examples/presets/*.sql" />
@@ -36,5 +42,15 @@
     <Copy SourceFiles="$(Root)packaging/INSTALL.md" DestinationFolder="$(Stage)" />
     <ZipDirectory SourceDirectory="$(Stage)" DestinationFile="$(Archive)" Overwrite="true" />
     <Message Importance="high" Text="Packaged $(Archive)" />
+  </Target>
+  <Target Name="PackageNanoCad">
+    <RemoveDir Directories="$(NanoStage)" />
+    <Copy SourceFiles="@(NanoBinary->'$(NanoOutput)%(Identity)')" DestinationFolder="$(NanoStage)" />
+    <Copy SourceFiles="@(Preset)" DestinationFolder="$(NanoStage)presets" />
+    <Copy SourceFiles="@(SelectionScript)" DestinationFolder="$(NanoStage)selection" />
+    <Copy SourceFiles="$(Root)packaging/nanoCAD/INSTALL.md;$(Root)packaging/nanoCAD/ANCAD_SQLite.cfg"
+          DestinationFolder="$(NanoStage)" />
+    <ZipDirectory SourceDirectory="$(Root)packaging/nanoCAD/ribbon" DestinationFile="$(NanoStage)ANCAD_SQLite.cuix" />
+    <ZipDirectory SourceDirectory="$(NanoStage)" DestinationFile="$(NanoArchive)" Overwrite="true" />
   </Target>
 </Project>

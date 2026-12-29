@@ -17,16 +17,28 @@ jobs:
       version: ${{ steps.archive.outputs.version }}
     steps:
       - uses: actions/checkout@v5
+      - name: Replay release decisions without publishing
+        shell: bash
+        run: bash experiments/check-release.sh
       - uses: actions/setup-dotnet@v5
         with:
-          dotnet-version: 10.0.x
+          dotnet-version: |
+            6.0.x
+            10.0.x
       - name: Build plugin and integration checks
         run: dotnet build tests/AcadDevices.Tests/AcadDevices.Tests.csproj -c Release -p:Platform=x64 --nologo
       - name: Run SQLite and WinForms checks
         timeout-minutes: 2
         shell: pwsh
         run: ./tests/AcadDevices.Tests/bin/x64/Release/AcadDevices.Tests.exe "${{ runner.temp }}/ancad-screenshots"
-      - name: Package and verify manual-install ZIP
+      - name: Build nanoCAD plugin and shared integration checks
+        run: dotnet build tests/NanoCad.Tests -c Release -p:Platform=x64 --nologo
+      - name: Check API calls against nanoCAD 24, 25 and 26
+        run: dotnet run --project tests/NanoCad.ApiChecks -c Release -- src/AcadDevices.NanoCad/bin/x64/Release/win-x64/AcadDevices.NanoCad.dll
+      - name: Run SQLite, Excel and WinForms checks on .NET 6
+        timeout-minutes: 2
+        run: ./tests/NanoCad.Tests/bin/x64/Release/win-x64/NanoCad.Tests.exe
+      - name: Package and verify both manual-install ZIPs
         id: archive
         shell: pwsh
         run: |
@@ -35,12 +47,15 @@ jobs:
           $archive = Get-ChildItem artifacts/ANCAD_SQLite-manual-install-v*.zip
           python tests/verify_package.py $archive.FullName
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $nano = Get-ChildItem artifacts/ANCAD_SQLite-nanoCAD24-26-v*.zip
+          python tests/verify_nanocad.py $nano.FullName
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $version = ([xml](Get-Content Directory.Build.props)).Project.PropertyGroup.Version
           "version=$version" >> $env:GITHUB_OUTPUT
       - uses: actions/upload-artifact@v4
         with:
           name: manual-install
-          path: artifacts/ANCAD_SQLite-manual-install-v*.zip
+          path: artifacts/ANCAD_SQLite-*.zip
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
         with:
@@ -49,7 +64,7 @@ jobs:
           if-no-files-found: error
 
   release:
-    name: Publish manual-install ZIP
+    name: Publish manual-install ZIPs
     needs: verify
     if: github.repository == 'veb86/ANCAD_SQLite' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: ubuntu-latest
@@ -71,7 +86,12 @@ jobs:
         run: |
           tag="v$VERSION"
           if gh release view "$tag" > /dev/null 2>&1; then
+            published=$(gh api "repos/$GH_REPO/commits/$tag" --jq .sha)
+            if [[ "$published" != "$GITHUB_SHA" ]]; then
+              echo "::error::$tag already exists at $published. Increment Version in Directory.Build.props to publish this commit."
+              exit 1
+            fi
             exit 0
           fi
-          gh release create "$tag" "dist/ANCAD_SQLite-manual-install-$tag.zip" \
+          gh release create "$tag" "dist/ANCAD_SQLite-manual-install-$tag.zip" "dist/ANCAD_SQLite-nanoCAD24-26-$tag.zip" \
             --title "ANCAD SQLite $tag" --target "$GITHUB_SHA" --generate-notes

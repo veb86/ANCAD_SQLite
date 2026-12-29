@@ -1,11 +1,19 @@
 # ANCAD SQLite
 
-Редактор файлов SQLite `.db` для AutoCAD 2020–2024 на Windows x64. Команда
-`DB_EDIT` открывает редактор в модальном окне AutoCAD.
+Редактор файлов SQLite `.db` для AutoCAD 2020–2024 и nanoCAD 24–26 на Windows x64. Команда
+`DB_EDIT` открывает редактор в модальном окне САПР.
 
 ## Установка
 
-Скачайте `ANCAD_SQLite-manual-install-v<версия>.zip` из раздела [Релизы](https://github.com/veb86/ANCAD_SQLite/releases).
+Выберите архив в разделе [Релизы](https://github.com/veb86/ANCAD_SQLite/releases).
+
+**nanoCAD 24–26** — `ANCAD_SQLite-nanoCAD24-26-v<версия>.zip`. Распакуйте весь
+архив в `%APPDATA%\ANCAD_SQLite\nanoCAD`. Через `NETLOAD` загрузите
+`AcadDevices.NanoCad.dll`. Для панели инструментов и ленты подключите
+`ANCAD_SQLite.cfg` по [инструкции nanoCAD](packaging/nanoCAD/INSTALL.md).
+Команды работают и без панели.
+
+**AutoCAD 2020–2024** — `ANCAD_SQLite-manual-install-v<версия>.zip`.
 Для установки нужна среда .NET Framework 4.8. Закройте AutoCAD, распакуйте архив
 и скопируйте папку `ANCAD_SQLite.bundle` целиком в `%APPDATA%\Autodesk\ApplicationPlugins`.
 Откройте чертёж и выполните `DB_EDIT`. Шаги обновления и установки доверенного пути
@@ -39,11 +47,17 @@
 
 ## Сборка и проверка
 
-`AcadDevices.sln` содержит проекты C# для .NET Framework 4.8. Библиотека
+`AcadDevices.sln` содержит проекты C# для .NET Framework 4.8 и .NET 6. Библиотека
 `AcadDevices.Core` выполняет операции SQLite и предоставляет снимок на основе
 `DataTable` через `SqliteDatabase.LoadTable`. `SaveTable` сохраняет снимок и
 возвращает новые данные с присвоенными значениями. `AcadDevices.DbEditor`
 содержит команды AutoCAD и формы Windows Forms.
+
+Для nanoCAD проект `AcadDevices.NanoCad` компилирует те же формы, команды и
+операции SQLite с API ModPlus.nanoCAD.API.24 для .NET 6 Desktop x64.
+В этой сборке JSON читает System.Text.Json, а операции XLSX выполняются
+без отдельного AppDomain. Для AncadXlsx.Core 0.1.0 NuGet выбирает сборку
+net48 (NU1701), поэтому CI проверяет создание, чтение и запись XLSX на обеих средах.
 
 Ссылки на Autodesk AutoCAD 2020 (23.1) восстанавливаются из NuGet. AutoCAD
 предоставляет свои DLL при загрузке. В выходную папку попадают управляемая
@@ -52,7 +66,10 @@
 ```powershell
 dotnet build AcadDevices.sln -c Release -p:Platform=x64
 dotnet msbuild scripts/Package.proj
-python tests/verify_package.py artifacts/ANCAD_SQLite-manual-install-v1.3.0.zip
+python tests/verify_package.py artifacts/ANCAD_SQLite-manual-install-v1.4.0.zip
+python tests/verify_nanocad.py artifacts/ANCAD_SQLite-nanoCAD24-26-v1.4.0.zip
+dotnet run --project tests/NanoCad.ApiChecks -c Release -- src/AcadDevices.NanoCad/bin/x64/Release/win-x64/AcadDevices.NanoCad.dll
+dotnet run --project tests/NanoCad.Tests -c Release
 
 dotnet build tests/AcadDevices.Tests -c Release -p:Platform=x64
 ./tests/AcadDevices.Tests/bin/x64/Release/AcadDevices.Tests.exe
@@ -65,16 +82,17 @@ dotnet build tests/AcadDevices.Tests -c Release -p:Platform=x64
 `DB_EDIT`, создайте базу, выполните `CREATE TABLE Devices (Id INTEGER PRIMARY KEY, Name TEXT)`,
 добавьте и измените запись, сохраните и откройте файл заново.
 
-GitHub Actions собирает и проверяет архив. При успешной сборке основной ветки
-репозитория новый `Version` из `Directory.Build.props` публикуется как релиз.
+GitHub Actions проверяет оба архива. Для нового выпуска увеличьте `Version`
+в `Directory.Build.props`. В основной ветке публикация завершится с ошибкой,
+если тег уже указывает на другой коммит. Повторный запуск для того же коммита безопасен.
 
-## Выгрузка выделения AutoCAD в SQLite
+## Выгрузка выделения AutoCAD и nanoCAD в SQLite
 
 1. В открытом чертеже включите `PICKFIRST` и выделите нужные объекты.
 2. Запустите `DB_EXPORT_SELECTION` и выберите SQL-сценарий. Пример
    [SelectedObjects.sql](examples/selection/SelectedObjects.sql) входит в ZIP
-   в папке `ANCAD_SQLite.bundle/Contents/Win64/selection`.
-3. Укажите путь к новой базе `.db`. По завершении AutoCAD выводит путь, число
+   в папке `ANCAD_SQLite.bundle/Contents/Win64/selection` (AutoCAD) или `selection` (nanoCAD).
+3. Укажите путь к новой базе `.db`. По завершении САПР выводит путь, число
    прочитанных объектов и ошибок и первые строки последнего SQL-результата.
    Готовую базу можно открыть командой `DB_EDIT`.
 
@@ -109,7 +127,7 @@ TEXT, BLOB или NULL SQLite. Ссылки на объекты представ
 таблицы, представления, триггеры и собственные транзакции. Завершите открытые
 транзакции внутри сценария. Работа идёт в файле рядом с выбранным путём.
 При успехе файл перемещается на выбранный путь, а при ошибке удаляется и
-AutoCAD выводит строку и текст команды. Выходной путь должен быть свободен.
+САПР выводит строку и текст команды. Выходной путь должен быть свободен.
 `ATTACH`, `VACUUM INTO`, загрузка расширений и смена общих каталогов SQLite
 через сценарий недоступны.
 
@@ -138,7 +156,7 @@ AutoCAD выводит строку и текст команды. Выходно
   его части либо оставьте их все пустыми. Таблицы без первичного ключа принимают
   только вставки. Предпросмотр показывает количество строк и ошибки до записи.
 - Флажок **Показывать служебные таблицы** добавляет отдельную группу `_Meta_*`
-  в дерево объектов. В AutoCAD контекстное меню строки с `Handle` показывает объект
+  в дерево объектов. В обеих САПР контекстное меню строки с `Handle` показывает объект
   в активном пространстве чертежа.
 
 ### Выгрузка из CAD
@@ -160,6 +178,6 @@ GUID, Handle, тип, свойства геометрии, имя шаблона
 (они переопределяют одноимённые метаданные) и флаг для включения самих таблиц
 `_Meta_*`. Для импорта Core предоставляет `Preview` и `Apply`.
 
-В NanoCAD запускайте поставляемый `AcadDevices.DbEditor.Desktop.exe` и открывайте
+Для работы без САПР используйте из архива AutoCAD `AcadDevices.DbEditor.Desktop.exe` и открывайте
 файл модели. Путь к `.db` можно передать первым аргументом. Редактор использует
 те же SQLite и Excel операции с файлами чертежа.

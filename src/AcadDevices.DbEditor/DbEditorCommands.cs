@@ -1,10 +1,18 @@
 using System;
 using System.Globalization;
+#if NANOCAD
+using HostMgd.ApplicationServices;
+using Teigha.DatabaseServices;
+using Teigha.Geometry;
+using Teigha.Runtime;
+using AcadApplication = HostMgd.ApplicationServices.Application;
+#else
 using Autodesk.AutoCAD.ApplicationServices;
 using Autodesk.AutoCAD.DatabaseServices;
 using Autodesk.AutoCAD.Geometry;
 using Autodesk.AutoCAD.Runtime;
 using AcadApplication = Autodesk.AutoCAD.ApplicationServices.Application;
+#endif
 
 namespace AcadDevices.DbEditor
 {

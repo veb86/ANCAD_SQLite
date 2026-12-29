@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net6.0-windows</TargetFramework>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <UseWindowsForms>true</UseWindowsForms>
+    <EnableDynamicLoading>true</EnableDynamicLoading>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <SelfContained>false</SelfContained>
+    <DefineConstants>$(DefineConstants);NANOCAD</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../AcadDevices.Core/*.cs;../AcadDevices.DbEditor/*.cs" />
+    <InternalsVisibleTo Include="NanoCad.Tests" />
+    <PackageReference Include="ModPlus.nanoCAD.API.24" Version="2.0.0"
+                      PrivateAssets="all" ExcludeAssets="runtime" />
+    <PackageReference Include="System.Data.SQLite.Core" Version="1.0.119" />
+    <PackageReference Include="AncadXlsx.Core" Version="[0.1.0]" />
+  </ItemGroup>
+</Project>

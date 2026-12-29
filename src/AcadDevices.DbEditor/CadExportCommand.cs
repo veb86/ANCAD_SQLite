@@ -4,9 +4,15 @@ using System.Diagnostics;
 using System.Globalization;
 using System.Linq;
 using AcadDevices.Core;
+#if NANOCAD
+using HostMgd.EditorInput;
+using Teigha.Runtime;
+using AcadApplication = HostMgd.ApplicationServices.Application;
+#else
 using Autodesk.AutoCAD.EditorInput;
 using Autodesk.AutoCAD.Runtime;
 using AcadApplication = Autodesk.AutoCAD.ApplicationServices.Application;
+#endif
 
 namespace AcadDevices.DbEditor
 {
